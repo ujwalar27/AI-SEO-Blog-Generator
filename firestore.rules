@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Phase 4: Entity Validation Blueprints
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+        && data.email is string && data.email.size() <= 256
+        && data.displayName is string && data.displayName.size() <= 100
+        && (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && data.subscriptionTier in ['free', 'pro', 'enterprise'];
+    }
+
+    function isValidBlog(data) {
+      return data.userId == request.auth.uid
+        && data.title is string && data.title.size() <= 500
+        && data.content is string && data.content.size() <= 200000
+        && data.excerpt is string && data.excerpt.size() <= 1000
+        && data.status in ['draft', 'published', 'archived']
+        && (data.keywords == null || (data.keywords is list && data.keywords.size() <= 50))
+        && (data.seoScore is number && data.seoScore >= 0 && data.seoScore <= 100);
+    }
+
+    // Collection Matches
+    
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      // Create profile - usually happens on first sign-in
+      allow create: if isOwner(userId) && isValidUser(incoming()) 
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      // Update profile
+      allow update: if isOwner(userId) && isValidUser(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt', 'subscriptionTier'])
+        && incoming().updatedAt == request.time
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    match /blogs/{blogId} {
+      // Identity Integrity & Path variable hardening
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || existing().status == 'published');
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.status == 'published');
+      
+      allow create: if isEmailVerified() && isValidBlog(incoming()) 
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+        
+      allow update: if isOwner(existing().userId) && isEmailVerified() && isValidBlog(incoming())
+        && (
+          // Action: Edit content or status
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'excerpt', 'status', 'keywords', 'seoScore', 'metaTitle', 'metaDescription', 'updatedAt'])
+        )
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isOwner(existing().userId);
+    }
+
+    // Shared / System testing path
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}

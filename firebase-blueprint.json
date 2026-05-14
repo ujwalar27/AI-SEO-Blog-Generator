@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account details and subscription status",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "subscriptionTier": { "type": "string", "enum": ["free", "pro", "enterprise"] },
+        "stripeCustomerId": { "type": "string" },
+        "totalGenerations": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "subscriptionTier"]
+    },
+    "Blog": {
+      "title": "Blog Article",
+      "description": "A generated or edited blog article",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "topic": { "type": "string" },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "tone": { "type": "string" },
+        "language": { "type": "string" },
+        "seoScore": { "type": "number" },
+        "metaTitle": { "type": "string" },
+        "metaDescription": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "category": { "type": "string" },
+        "sources": { "type": "array", "items": { "type": "object", "properties": { "url": { "type": "string" }, "title": { "type": "string" } } } },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "status"]
+    },
+    "AIUsageLog": {
+      "title": "AI Usage Log",
+      "description": "Records individual AI generations for quota tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "params": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/blogs/{blogId}": {
+      "schema": "Blog",
+      "description": "Generated blog posts"
+    },
+    "/usage/{usageId}": {
+      "schema": "AIUsageLog",
+      "description": "AI usage logs"
+    }
+  }
+}
